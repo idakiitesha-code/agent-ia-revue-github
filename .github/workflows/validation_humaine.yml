@@ -1,0 +1,47 @@
+name: ✅ Agent IA — Traitement des validations humaines
+
+# Se déclenche quand quelqu'un répond à un commentaire sur une PR
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  pull-requests: write
+  contents: write
+  issues: write
+
+jobs:
+  traiter_validation:
+    name: Traiter la réponse humaine
+    runs-on: ubuntu-latest
+
+    # Ne s'exécute que si le commentaire contient 'approuvé' ou 'refusé'
+    if: |
+      contains(github.event.comment.body, 'approuvé') ||
+      contains(github.event.comment.body, 'refusé')
+
+    steps:
+      - name: 📥 Checkout du code
+        uses: actions/checkout@v4
+
+      - name: 🐍 Installation de Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: 📦 Installation des dépendances
+        run: pip install -r requirements.txt
+
+      - name: ✅ Traitement de la validation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+        run: |
+          python3 traiter_validation.py
