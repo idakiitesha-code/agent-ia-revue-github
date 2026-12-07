@@ -1,0 +1,60 @@
+name: 🤖 Agent IA — Revue de Pull Request
+
+# Déclenché automatiquement à chaque PR ouverte ou mise à jour
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write   # pour poster le commentaire sur la PR
+  contents: read         # pour lire le code
+
+jobs:
+  review:
+    name: Analyse automatique de la PR
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Récupérer le code du dépôt
+      - name: 📥 Checkout du code
+        uses: actions/checkout@v4
+
+      # 2. Installer Python 3.11
+      - name: 🐍 Installation de Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      # 3. Installer les dépendances du projet
+      - name: 📦 Installation des dépendances
+        run: pip install -r requirements.txt
+
+      # 4. Lancer l'agent IA sur la PR en cours
+      - name: 🤖 Lancement de l'agent IA
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 main.py --pr $PR_NUMBER
+
+      # 5. Poster le rapport comme commentaire sur la PR
+      - name: 💬 Publication du commentaire sur la PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 post_comment.py
+
+      # 6. Sauvegarder le rapport JSON comme artefact téléchargeable
+      - name: 📎 Sauvegarde du rapport
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapport-pr-${{ github.event.pull_request.number }}
+          path: reports/
+          retention-days: 30
