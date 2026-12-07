@@ -169,23 +169,14 @@ def poster_propositions_individuelles(github, pr_number, rapport, head_sha):
         ])
         propositions.append({"fichier": fichier, "ligne": ligne, "corps": corps})
 
-    # ── Poster chaque proposition comme review comment ──
+    # ── Poster chaque proposition comme commentaire de PR ──
     for i, prop in enumerate(propositions, 1):
+        corps_complet = f"**Fichier :** `{prop['fichier']}` — ligne {prop['ligne']}\n\n{prop['corps']}"
         try:
-            github.publish_review_comment(
-                pr_number,
-                head_sha,
-                prop["fichier"],
-                prop["ligne"],
-                prop["corps"],
-            )
-            print(f"✅ Proposition {i}/{len(propositions)} postée sur {prop['fichier']} ligne {prop['ligne']}")
+            github.publish_comment(pr_number, corps_complet)
+            print(f"✅ Proposition {i}/{len(propositions)} postée — {prop['fichier']} ligne {prop['ligne']}")
         except Exception as e:
-            # Si le review comment échoue (fichier non dans le diff), poster en commentaire normal
-            print(f"⚠️  Review comment impossible pour {prop['fichier']} ligne {prop['ligne']}: {e}")
-            fallback = f"**Fichier :** `{prop['fichier']}` — ligne {prop['ligne']}\n\n{prop['corps']}"
-            github.publish_comment(pr_number, fallback)
-            print(f"   → Posté en commentaire de PR à la place")
+            print(f"❌ Erreur proposition {i}: {e}")
 
     if not propositions:
         github.publish_comment(pr_number,
