@@ -59,3 +59,23 @@ class GitHubClient:
         )
         response.raise_for_status()
         return response.json()
+
+    def publish_review_comment(self, number, commit_sha, path, line, body):
+        """Poste un commentaire sur une ligne précise du diff de la PR."""
+        response = self.session.post(
+            f"{self.base}/pulls/{number}/reviews",
+            json={
+                "commit_id": commit_sha,
+                "event": "COMMENT",
+                "comments": [
+                    {
+                        "path": path,
+                        "line": line,
+                        "body": body,
+                    }
+                ],
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        return response.json()
