@@ -133,7 +133,7 @@ def poster_propositions_individuelles(github, pr_number, rapport, head_sha):
         ligne = v.get("location", {}).get("row", 1)
         code  = v.get("code", "?")
         msg   = v.get("message", "?")
-        fix   = v.get("fix", {})
+        fix   = v.get("fix") or {}
         fix_msg = fix.get("message", "")
 
         descriptions = {
