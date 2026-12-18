@@ -1,0 +1,31 @@
+name: ❌ Rejeter une correction
+description: Rejeter une correction proposée par l'agent IA
+title: "REJETER correction [CORRECTION_ID] PR #[PR_NUMBER]"
+labels:
+  - rejeter
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## ❌ Rejeter une correction
+        Ce formulaire enregistre ton rejet. L'agent IA traitera ta décision automatiquement.
+        **Ne modifie pas les champs ci-dessous**, ils sont pré-remplis automatiquement.
+  - type: input
+    id: correction_id
+    attributes:
+      label: ID de la correction
+      description: Identifiant de la correction (rempli automatiquement)
+    validations:
+      required: true
+  - type: input
+    id: pr_number
+    attributes:
+      label: Numéro de la PR
+      description: Numéro de la Pull Request (rempli automatiquement)
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        👉 Clique sur **Submit new issue** pour confirmer ton rejet.

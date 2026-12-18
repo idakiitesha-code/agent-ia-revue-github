@@ -1,7 +1,7 @@
 """
 Script appelé par GitHub Actions après l'analyse.
 Poste chaque correction comme une proposition individuelle sur la PR.
-L'humain répond 'approuvé' ou 'refusé' sur chaque commentaire.
+L'humain valide ou refuse via des boutons GitHub (issues pré-remplies).
 """
 import os
 import json
@@ -10,6 +10,45 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from agent_review.github_client import GitHubClient
+
+REPO = os.getenv("GITHUB_REPOSITORY", "idakiitesha-code/agent-ia-revue-github")
+
+
+def _url_approuver(correction_id, pr_number):
+    return (
+        f"https://github.com/{REPO}/issues/new"
+        f"?template=approuver_correction.yml"
+        f"&labels=approuver"
+        f"&title=APPROUVER+correction+{correction_id}+PR+%23{pr_number}"
+        f"&body=correction_id%3A+{correction_id}%0Apr_number%3A+{pr_number}"
+    )
+
+
+def _url_rejeter(correction_id, pr_number):
+    return (
+        f"https://github.com/{REPO}/issues/new"
+        f"?template=rejeter_correction.yml"
+        f"&labels=rejeter"
+        f"&title=REJETER+correction+{correction_id}+PR+%23{pr_number}"
+        f"&body=correction_id%3A+{correction_id}%0Apr_number%3A+{pr_number}"
+    )
+
+
+def _boutons_validation(correction_id, pr_number):
+    url_approuver = _url_approuver(correction_id, pr_number)
+    url_rejeter   = _url_rejeter(correction_id, pr_number)
+    return "\n".join([
+        "---",
+        "",
+        "## 👇 Valider cette correction",
+        "",
+        "| Action | Lien |",
+        "|--------|------|",
+        f"| ✅ Approuver | [Cliquer ici pour approuver]({url_approuver}) |",
+        f"| ❌ Rejeter | [Cliquer ici pour rejeter]({url_rejeter}) |",
+        "",
+        "> En cliquant, GitHub ouvre un formulaire pré-rempli. Il suffit de cliquer **Submit new issue**.",
+    ])
 
 
 def poster_rapport_global(github, pr_number, rapport):
@@ -44,12 +83,12 @@ def poster_rapport_global(github, pr_number, rapport):
         "### ✋ Validation humaine requise",
         "",
         f"L'agent a posté **{total} proposition(s)** de correction ci-dessous.",
-        "Pour chaque proposition, réponds directement dans le commentaire :",
+        "Pour chaque proposition, clique sur l'un des deux boutons dans le commentaire.",
         "",
-        "| Ta réponse | Action de l'agent |",
-        "|------------|-------------------|",
-        "| `approuvé` | ✅ Correction enregistrée comme validée |",
-        "| `refusé`   | ❌ Correction ignorée |",
+        "| Action | Résultat |",
+        "|--------|----------|",
+        "| ✅ Bouton Approuver | La correction est enregistrée comme validée |",
+        "| ❌ Bouton Rejeter | La correction est ignorée |",
         "",
         "> Les réponses sont traitées automatiquement par l'agent.",
         "> Aucune modification n'est appliquée sans ta validation.",
@@ -64,7 +103,7 @@ def poster_rapport_global(github, pr_number, rapport):
 
 
 def poster_propositions_individuelles(github, pr_number, rapport, head_sha):
-    """Poste chaque correction comme un review comment sur la ligne exacte."""
+    """Poste chaque correction comme un commentaire de PR avec boutons de validation."""
     analyses   = rapport.get("analyses", {})
     bandit     = analyses.get("bandit", {})
     ruff       = analyses.get("ruff", {})
@@ -112,18 +151,12 @@ def poster_propositions_individuelles(github, pr_number, rapport, head_sha):
             "```",
             "",
             f"> 📖 Référence : {infos}" if infos else "",
-            "",
-            "---",
-            "**👇 Réponds à ce commentaire pour valider ou refuser :**",
-            "- Tape `approuvé` pour accepter cette correction",
-            "- Tape `refusé` pour l'ignorer",
         ])
         propositions.append({"fichier": fichier, "ligne": ligne, "corps": corps})
 
     # ── Propositions Ruff ──
     for v in violations:
         fichier = v.get("filename", "").split("/")
-        # Reconstruire le chemin relatif (enlever le préfixe du dossier temporaire)
         try:
             idx = next(i for i, p in enumerate(fichier) if p.endswith(".py") or "flask" in p or "src" in p)
             fichier = "/".join(fichier[idx:]) if not fichier[-1].endswith(".py") else fichier[-1]
@@ -161,17 +194,18 @@ def poster_propositions_individuelles(github, pr_number, rapport, head_sha):
             "> ```bash",
             "> ruff check --fix .",
             "> ```",
-            "",
-            "---",
-            "**👇 Réponds à ce commentaire pour valider ou refuser :**",
-            "- Tape `approuvé` pour accepter cette correction",
-            "- Tape `refusé` pour l'ignorer",
         ])
         propositions.append({"fichier": fichier, "ligne": ligne, "corps": corps})
 
     # ── Poster chaque proposition comme commentaire de PR ──
     for i, prop in enumerate(propositions, 1):
-        corps_complet = f"**Fichier :** `{prop['fichier']}` — ligne {prop['ligne']}\n\n{prop['corps']}"
+        correction_id = i
+        boutons = _boutons_validation(correction_id, pr_number)
+        corps_complet = (
+            f"**Fichier :** `{prop['fichier']}` — ligne {prop['ligne']}\n\n"
+            f"{prop['corps']}\n\n"
+            f"{boutons}"
+        )
         try:
             github.publish_comment(pr_number, corps_complet)
             print(f"✅ Proposition {i}/{len(propositions)} postée — {prop['fichier']} ligne {prop['ligne']}")

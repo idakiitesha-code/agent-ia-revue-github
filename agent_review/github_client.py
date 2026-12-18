@@ -60,6 +60,16 @@ class GitHubClient:
         response.raise_for_status()
         return response.json()
 
+    def close_issue(self, issue_number):
+        """Ferme une issue GitHub."""
+        response = self.session.patch(
+            f"{self.base}/issues/{issue_number}",
+            json={"state": "closed"},
+            timeout=30,
+        )
+        response.raise_for_status()
+        return response.json()
+
     def publish_review_comment(self, number, commit_sha, path, line, body):
         """Poste un commentaire sur une ligne précise du diff de la PR."""
         response = self.session.post(

@@ -1,8 +1,9 @@
 """
-Déclenché par GitHub Actions quand quelqu'un répond 'approuvé' ou 'refusé'
-sur un commentaire de proposition de l'agent.
+Déclenché par GitHub Actions quand une issue avec label 'approuver' ou 'rejeter' est créée.
+Le titre de l'issue contient 'correction_id' et 'PR #N'.
 """
 import os
+import re
 import json
 import glob
 from dotenv import load_dotenv
@@ -12,30 +13,48 @@ from agent_review.github_client import GitHubClient
 
 
 def main():
-    comment_body = os.getenv("COMMENT_BODY", "").lower().strip()
-    pr_number    = int(os.getenv("PR_NUMBER", "0"))
-    commenter    = os.getenv("COMMENTER", "quelqu'un")
+    issue_title  = os.getenv("ISSUE_TITLE", "").strip()
+    issue_body   = os.getenv("ISSUE_BODY", "").strip()
+    issue_labels = os.getenv("ISSUE_LABELS", "").lower()
+    opener       = os.getenv("ISSUE_OPENER", "quelqu'un")
+    issue_number = os.getenv("ISSUE_NUMBER", "")
 
-    if not pr_number:
-        print("PR_NUMBER non défini, abandon.")
+    # ── Déterminer la décision depuis le label ──
+    if "approuver" in issue_labels:
+        decision = "approuvé"
+        emoji    = "✅"
+        message  = "approuvée"
+    elif "rejeter" in issue_labels:
+        decision = "refusé"
+        emoji    = "❌"
+        message  = "refusée"
+    else:
+        print("Aucun label de validation détecté, abandon.")
         return
+
+    # ── Extraire pr_number et correction_id depuis le titre ou le corps ──
+    pr_match = re.search(r'PR\s*#?(\d+)', issue_title, re.IGNORECASE)
+    if not pr_match:
+        pr_match = re.search(r'pr_number[:\s]+(\d+)', issue_body, re.IGNORECASE)
+    if not pr_match:
+        print("Impossible de trouver le numéro de PR dans le titre de l'issue.")
+        return
+    pr_number = int(pr_match.group(1))
+
+    correction_match = re.search(r'correction[_\s]+id[:\s]+(\d+)', issue_title + " " + issue_body, re.IGNORECASE)
+    correction_id = correction_match.group(1) if correction_match else "?"
+
+    print(f"Décision : {decision} | Correction : {correction_id} | PR : #{pr_number} | Par : {opener}")
 
     github = GitHubClient()
 
-    # ── Déterminer la décision ──
-    if "approuvé" in comment_body:
-        decision  = "approuvé"
-        emoji     = "✅"
-        message   = "approuvée"
-    elif "refusé" in comment_body:
-        decision  = "refusé"
-        emoji     = "❌"
-        message   = "refusée"
-    else:
-        print("Aucune décision détectée.")
-        return
-
-    print(f"Décision détectée : {decision} par {commenter} sur PR #{pr_number}")
+    # ── Fermer l'issue automatiquement ──
+    if issue_number:
+        try:
+            github.close_issue(int(issue_number))
+            print(f"Issue #{issue_number} fermée automatiquement.")
+        except Exception as e:
+            print(f"Impossible de fermer l'issue : {e}")
 
     # ── Charger le rapport existant ──
     rapports = glob.glob(f"reports/pr_{pr_number}.json")
@@ -49,46 +68,47 @@ def main():
         rapport["validations_humaines"] = []
 
     rapport["validations_humaines"].append({
-        "decision"  : decision,
-        "par"       : commenter,
-        "commentaire": os.getenv("COMMENT_BODY", ""),
+        "correction_id" : correction_id,
+        "decision"      : decision,
+        "par"           : opener,
+        "issue_title"   : issue_title,
     })
 
-    # Recalculer les compteurs
     toutes     = rapport["validations_humaines"]
     approuvees = [v for v in toutes if v["decision"] == "approuvé"]
     refusees   = [v for v in toutes if v["decision"] == "refusé"]
 
-    # Sauvegarder
     if rapports:
         with open(rapports[0], "w", encoding="utf-8") as f:
             json.dump(rapport, f, ensure_ascii=False, indent=2)
         print(f"Rapport mis à jour : {rapports[0]}")
 
-    # ── Poster la confirmation sur la PR ──
-    pr_info = rapport.get("pull_request", {})
-    total_propositions = len(rapport.get("analyses", {}).get("bandit", {}).get("findings", {}).get("results", [])) + \
-                         len(rapport.get("analyses", {}).get("ruff", {}).get("findings", []) or [])
+    # ── Calculer total propositions ──
+    findings_b = rapport.get("analyses", {}).get("bandit", {}).get("findings", {})
+    problemes  = findings_b.get("results", []) if isinstance(findings_b, dict) else []
+    violations = rapport.get("analyses", {}).get("ruff", {}).get("findings", []) or []
+    total_propositions = len(problemes) + len(violations)
 
+    # ── Poster la confirmation sur la PR ──
     commentaire = "\n".join([
-        f"## {emoji} Validation enregistrée",
+        f"## {emoji} Validation enregistrée — Correction #{correction_id}",
         "",
-        f"**@{commenter}** a **{message}** cette correction.",
+        f"**@{opener}** a **{message}** la correction n°{correction_id}.",
         "",
         "---",
         "",
         "### 📊 État des validations sur cette PR",
         "",
-        f"| Statut | Nombre |",
-        f"|--------|--------|",
+        "| Statut | Nombre |",
+        "|--------|--------|",
         f"| ✅ Approuvées | {len(approuvees)} |",
         f"| ❌ Refusées   | {len(refusees)} |",
         f"| ⏳ En attente | {max(0, total_propositions - len(toutes))} |",
         "",
     ])
 
-    # Si toutes les propositions ont été traitées, ajouter le résumé final
     if len(toutes) >= total_propositions and total_propositions > 0:
+        rapport_path = rapports[0] if rapports else f"reports/pr_{pr_number}.json"
         commentaire += "\n".join([
             "---",
             "",
@@ -100,23 +120,27 @@ def main():
 
         if approuvees:
             commentaire += "\n".join([
-                "### ✅ Corrections approuvées à appliquer",
+                "### 📥 Appliquer les corrections approuvées",
                 "",
-                "Pour appliquer les corrections Ruff automatiquement, l'auteur de la PR doit exécuter :",
+                "Pour appliquer les corrections Ruff automatiquement :",
                 "```bash",
                 "ruff check --fix .",
                 "git add -A",
-                "git commit -m 'fix: corrections approuvées par l agent IA'",
+                'git commit -m \'fix: corrections approuvées par l agent IA\'',
                 "git push",
                 "```",
                 "",
-                "Pour la faille de sécurité SHA1, modifier manuellement :",
+                "Pour la faille de sécurité SHA1 :",
                 "```python",
                 "# Remplacer",
                 "hashlib.sha1(mdp.encode()).hexdigest()",
                 "# Par",
                 "hashlib.sha256(mdp.encode()).hexdigest()",
                 "```",
+                "",
+                "### 📦 Télécharger le rapport complet",
+                "",
+                f"> Le rapport JSON est disponible dans les artefacts du workflow GitHub Actions sous le nom `rapport-pr-{pr_number}`.",
                 "",
             ])
 
