@@ -41,7 +41,11 @@ def main():
         return
     pr_number = int(pr_match.group(1))
 
-    correction_match = re.search(r'correction[_\s]+id[:\s]+(\d+)', issue_title + " " + issue_body, re.IGNORECASE)
+    # Essayer d'abord le motif du titre généré : "correction N PR #M"
+    correction_match = re.search(r'\bcorrection\s+(\d+)\b', issue_title, re.IGNORECASE)
+    if not correction_match:
+        # Fallback : chercher "correction_id: N" dans titre + corps
+        correction_match = re.search(r'correction[_\s]+id[:\s]+(\d+)', issue_title + " " + issue_body, re.IGNORECASE)
     correction_id = correction_match.group(1) if correction_match else "?"
 
     print(f"Décision : {decision} | Correction : {correction_id} | PR : #{pr_number} | Par : {opener}")
@@ -151,4 +155,21 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--test" in sys.argv:
+        # Tests inline : vérifie que les regex correspondent au format réel du titre
+        _titre_test = "APPROUVER correction 1 PR #5"
+
+        _cid_match = re.search(r'\bcorrection\s+(\d+)\b', _titre_test, re.IGNORECASE)
+        assert _cid_match and _cid_match.group(1) == "1", \
+            f"correction_id: attendu '1', obtenu {_cid_match.group(1) if _cid_match else None!r}"
+        print(f"[OK] correction_id extrait : {_cid_match.group(1)!r}")
+
+        _pr_match = re.search(r'PR\s*#?(\d+)', _titre_test, re.IGNORECASE)
+        assert _pr_match and _pr_match.group(1) == "5", \
+            f"pr_number: attendu '5', obtenu {_pr_match.group(1) if _pr_match else None!r}"
+        print(f"[OK] pr_number extrait    : {_pr_match.group(1)!r}")
+
+        print("Tous les tests inline sont passés.")
+    else:
+        main()
