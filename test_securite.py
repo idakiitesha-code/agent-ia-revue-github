@@ -1,10 +1,16 @@
-import hashlib
+def calculer_total(prix, quantite):
+    # Erreur volontaire : la variable remise n'est pas définie.
+    total = prix * quantite
+    return total - remise
 
-def hasher_mot_de_passe(mdp):
-    # Faille intentionnelle : SHA1 est faible
-    return hashlib.sha1(mdp.encode()).hexdigest()
 
-def diviser(a, b):
-    return a / b
+def afficher_facture():
+    prix = 1000
+    quantite = 3
 
-print(hasher_mot_de_passe("monmotdepasse"))
+    total = calculer_total(prix, quantite)
+    print("Total à payer :", total)
+
+
+afficher_facture()
+
