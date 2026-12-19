@@ -1,11 +1,66 @@
 """
 Génère un rapport HTML lisible à partir du fichier JSON produit par l'agent IA.
+Récupère aussi les validations (approuvé/refusé) depuis les commentaires GitHub.
 Usage : python3 lire_rapport.py reports/pr_X.json
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
+
+import requests
+from dotenv import load_dotenv
+load_dotenv()
+
+
+def recuperer_validations_github(pr_number):
+    """Lit les commentaires de la PR et extrait les validations enregistrées par l'agent."""
+    token = os.getenv("GITHUB_TOKEN")
+    repo  = os.getenv("GITHUB_REPOSITORY", "idakiitesha-code/agent-ia-revue-github")
+    if not token:
+        print("⚠️  GITHUB_TOKEN absent — validations non récupérées.")
+        return []
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+    }
+    url = f"https://api.github.com/repos/{repo}/issues/{pr_number}/comments"
+    validations = []
+    page = 1
+    while True:
+        resp = requests.get(url, headers=headers, params={"per_page": 100, "page": page}, timeout=15)
+        if resp.status_code != 200:
+            break
+        commentaires = resp.json()
+        if not commentaires:
+            break
+        for c in commentaires:
+            corps = c.get("body", "")
+            # Cherche les commentaires de confirmation postés par traiter_validation.py
+            if "Validation enregistrée" in corps:
+                # Extraire correction_id
+                cid_match = re.search(r'Correction\s*#(\d+)', corps)
+                # Extraire décision
+                if "approuvée" in corps:
+                    decision = "approuvé"
+                elif "refusée" in corps:
+                    decision = "refusé"
+                else:
+                    continue
+                # Extraire auteur
+                auteur_match = re.search(r'@(\S+)\*\*\s+a\s+\*\*', corps)
+                auteur = auteur_match.group(1) if auteur_match else c.get("user", {}).get("login", "?")
+                validations.append({
+                    "correction_id": cid_match.group(1) if cid_match else "?",
+                    "decision": decision,
+                    "par": auteur,
+                })
+        if len(commentaires) < 100:
+            break
+        page += 1
+    return validations
 
 
 def generer_html(rapport):
@@ -190,6 +245,17 @@ def main():
 
     with open(rapport_path, encoding="utf-8") as f:
         rapport = json.load(f)
+
+    # Récupérer les validations depuis GitHub si absentes du JSON
+    pr_number = rapport.get("pull_request", {}).get("number")
+    if pr_number and not rapport.get("validations_humaines"):
+        print(f"Récupération des validations depuis GitHub (PR #{pr_number})...")
+        validations = recuperer_validations_github(pr_number)
+        if validations:
+            rapport["validations_humaines"] = validations
+            print(f"  → {len(validations)} validation(s) récupérée(s)")
+        else:
+            print("  → Aucune validation trouvée sur GitHub")
 
     html = generer_html(rapport)
 
