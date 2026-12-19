@@ -1,0 +1,31 @@
+name: ✅ Approuver une correction
+description: Approuver une correction proposée par l'agent IA
+title: "APPROUVER correction [CORRECTION_ID] PR #[PR_NUMBER]"
+labels:
+  - approuver
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## ✅ Approuver une correction
+        Ce formulaire enregistre ton approbation. L'agent IA traitera ta décision automatiquement.
+        **Ne modifie pas les champs ci-dessous**, ils sont pré-remplis automatiquement.
+  - type: input
+    id: correction_id
+    attributes:
+      label: ID de la correction
+      description: Identifiant de la correction (rempli automatiquement)
+    validations:
+      required: true
+  - type: input
+    id: pr_number
+    attributes:
+      label: Numéro de la PR
+      description: Numéro de la Pull Request (rempli automatiquement)
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        👉 Clique sur **Submit new issue** pour confirmer ton approbation.
