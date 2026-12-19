@@ -1,12 +1,11 @@
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from datetime import datetime, timezone
 
-from .github_client import GitHubClient
-from .analyzers import analyze_python_files
 from .ai_reviewer import summarize_with_ai
-from .reporting import save_report, build_github_comment
-
+from .analyzers import analyze_python_files
+from .github_client import GitHubClient
+from .reporting import build_github_comment, save_report
 
 MAX_FILE_BYTES = 500_000
 MAX_FILES = 80
@@ -74,7 +73,7 @@ class PullRequestReviewer:
             ai_review = summarize_with_ai(metadata, file_summaries, analyses)
 
         report = {
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "pull_request": metadata,
             "files_collected": downloaded,
             "files_skipped": skipped,
