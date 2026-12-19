@@ -1,6 +1,7 @@
 """Serveur MCP facultatif : expose l'analyse d'une Pull Request."""
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
+
 from agent_review.reviewer import PullRequestReviewer
 
 load_dotenv()

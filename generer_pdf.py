@@ -1,9 +1,10 @@
 """
 Genere la documentation PDF de l'agent IA.
 """
+from datetime import datetime
+
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
-from datetime import datetime
 
 
 class PDF(FPDF):

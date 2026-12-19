@@ -3,17 +3,19 @@ Script pour voir l'agent IA travailler étape par étape.
 L'agent analyse la PR, propose des améliorations, et attend la validation humaine.
 """
 import os
-import json
 import time
+
 from dotenv import load_dotenv
+
 load_dotenv()
 
-from agent_review.github_client import GitHubClient
-from agent_review.analyzers import analyze_python_files
-from agent_review.reporting import save_report
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from datetime import datetime, timezone
+
+from agent_review.analyzers import analyze_python_files
+from agent_review.github_client import GitHubClient
+from agent_review.reporting import save_report
 
 # ─── Couleurs terminal ───────────────────────────────────────────────────────
 BLEU   = "\033[94m"
@@ -290,15 +292,15 @@ for code, items in types_ruff.items():
 
 # Proposition sur les tests (toujours présente)
 propositions.append(("tests", (
-    f"  🔵 VÉRIFICATION DES TESTS\n\n"
-    f"  Cette PR déplace du code de sessions.py vers sansio/sessions.py.\n"
-    f"  Ce type de refactoring peut casser des tests existants silencieusement.\n\n"
-    f"  Recommandation :\n"
-    f"    • Vérifier que des tests unitaires couvrent SecureCookieSessionInterface\n"
-    f"    • Vérifier que les tests existants passent après ce déplacement de code\n"
-    f"    • Ajouter des tests pour les nouvelles méthodes dans sansio/sessions.py\n\n"
-    f"  Commande suggérée pour l'auteur de la PR :\n"
-    f"    pytest tests/test_session.py -v"
+    "  🔵 VÉRIFICATION DES TESTS\n\n"
+    "  Cette PR déplace du code de sessions.py vers sansio/sessions.py.\n"
+    "  Ce type de refactoring peut casser des tests existants silencieusement.\n\n"
+    "  Recommandation :\n"
+    "    • Vérifier que des tests unitaires couvrent SecureCookieSessionInterface\n"
+    "    • Vérifier que les tests existants passent après ce déplacement de code\n"
+    "    • Ajouter des tests pour les nouvelles méthodes dans sansio/sessions.py\n\n"
+    "  Commande suggérée pour l'auteur de la PR :\n"
+    "    pytest tests/test_session.py -v"
 )))
 
 # ── Validation humaine proposition par proposition ──
@@ -370,7 +372,7 @@ else:
 etape("ÉTAPE 9 — Génération du rapport et application des changements")
 
 rapport = {
-    "generated_at": datetime.now(timezone.utc).isoformat(),
+    "generated_at": datetime.now(UTC).isoformat(),
     "pull_request": {
         "number": pr["number"],
         "title": pr["title"],
@@ -403,7 +405,7 @@ if action == "appliquer":
         info("Application des corrections Ruff sur les fichiers téléchargés...")
         try:
             result = subprocess.run(
-                ["python3", "-m", "ruff", "check", "--fix", f"reports/"],
+                ["python3", "-m", "ruff", "check", "--fix", "reports/"],
                 capture_output=True, text=True
             )
             ok("Corrections Ruff appliquées sur le dossier reports/")
