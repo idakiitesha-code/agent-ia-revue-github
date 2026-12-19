@@ -3,10 +3,12 @@ Script appelé par GitHub Actions après l'analyse.
 Poste chaque correction comme une proposition individuelle sur la PR.
 L'humain valide ou refuse via des boutons GitHub (issues pré-remplies).
 """
-import os
-import json
 import glob
+import json
+import os
+
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from agent_review.github_client import GitHubClient
@@ -73,8 +75,8 @@ def poster_rapport_global(github, pr_number, rapport):
         "",
         "### 📋 Résumé de l'analyse",
         "",
-        f"| Outil | Résultat |",
-        f"|-------|----------|",
+        "| Outil | Résultat |",
+        "|-------|----------|",
         f"| 🔴 Bandit (sécurité) | **{len(problemes)} faille(s) détectée(s)** |" if problemes else "| 🟢 Bandit (sécurité) | Aucune faille détectée |",
         f"| 🟡 Ruff (qualité) | **{len(violations)} problème(s) détecté(s)** |" if violations else "| 🟢 Ruff (qualité) | Aucun problème détecté |",
         "",
@@ -143,10 +145,10 @@ def poster_propositions_individuelles(github, pr_number, rapport, head_sha):
             "",
             "**Correction suggérée :**",
             "```python",
-            f"# AVANT (vulnérable)",
+            "# AVANT (vulnérable)",
             avant,
             "",
-            f"# APRÈS (sécurisé)",
+            "# APRÈS (sécurisé)",
             apres,
             "```",
             "",
