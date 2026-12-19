@@ -2,11 +2,13 @@
 Déclenché par GitHub Actions quand une issue avec label 'approuver' ou 'rejeter' est créée.
 Le titre de l'issue contient 'correction_id' et 'PR #N'.
 """
+import glob
+import json
 import os
 import re
-import json
-import glob
+
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from agent_review.github_client import GitHubClient
@@ -111,7 +113,7 @@ def main():
         "",
     ])
 
-    if len(toutes) >= total_propositions and total_propositions > 0:
+    if len(toutes) >= total_propositions > 0:
         rapport_path = rapports[0] if rapports else f"reports/pr_{pr_number}.json"
         commentaire += "\n".join([
             "---",
@@ -126,25 +128,24 @@ def main():
             commentaire += "\n".join([
                 "### 📥 Appliquer les corrections approuvées",
                 "",
-                "Pour appliquer les corrections Ruff automatiquement :",
+                "**Étape 1 — Corrections de style automatiques (Ruff) :**",
                 "```bash",
                 "ruff check --fix .",
-                "git add -A",
-                'git commit -m \'fix: corrections approuvées par l agent IA\'',
-                "git push",
                 "```",
                 "",
-                "Pour la faille de sécurité SHA1 :",
-                "```python",
-                "# Remplacer",
-                "hashlib.sha1(mdp.encode()).hexdigest()",
-                "# Par",
-                "hashlib.sha256(mdp.encode()).hexdigest()",
+                "**Étape 2 — Corrections manuelles :**",
+                "Applique dans ton éditeur les corrections de sécurité indiquées dans les propositions approuvées ci-dessus.",
+                "",
+                "**Étape 3 — Commiter et pousser :**",
+                "```bash",
+                "git add -A",
+                "git commit -m 'fix: corrections approuvées par l agent IA'",
+                "git push",
                 "```",
                 "",
                 "### 📦 Télécharger le rapport complet",
                 "",
-                f"> Le rapport JSON est disponible dans les artefacts du workflow GitHub Actions sous le nom `rapport-pr-{pr_number}`.",
+                f"> Le rapport JSON est disponible dans les artefacts GitHub Actions sous le nom **`rapport-pr-{pr_number}`**.",
                 "",
             ])
 
