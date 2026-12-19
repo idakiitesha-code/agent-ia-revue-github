@@ -12,8 +12,6 @@ import sqlite3
 def rechercher_utilisateur(connexion, nom):
     """Recherche un utilisateur par son nom. Vulnérable à l'injection SQL."""
     curseur = connexion.cursor()
-  #  requete = "SELECT * FROM utilisateurs WHERE nom = '" + nom + "'"
-   # curseur.execute(requete)
     requete = "SELECT * FROM utilisateurs WHERE nom = ?"
     curseur.execute(requete, (nom,))
     return curseur.fetchall()
@@ -25,7 +23,7 @@ def calculer_remise(prix):
     """Calcule le prix après remise. La variable taux_remise n'est pas définie."""
     taux_remise = 0.1
     return prix - (prix * taux_remise)
-    #return prix - (prix * taux_remise)
+    
 
 
 # ── Démonstration ────────────────────────────────────────────────
