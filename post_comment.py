@@ -99,7 +99,7 @@ def construire_commentaire(rapport):
             ligne   = v.get('location', {}).get('row', '?')
             code    = v.get('code', '?')
             msg     = v.get('message', '?')
-            fix     = v.get('fix', {}).get('message', '')
+            fix     = (v.get('fix') or {}).get('message', '')
             fix_str = f"✅ {fix}" if fix else "❌ Manuelle"
             lignes.append(f"| `{fichier}` | {ligne} | `{code}` | {msg} | {fix_str} |")
         lignes += [
